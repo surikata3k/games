@@ -42,6 +42,9 @@ export const sfx = {
     tone(220, 0, 0.15, 'square', 0.05);
     tone(180, 0.12, 0.2, 'square', 0.05);
   },
+  lose(): void {
+    [392, 330, 262, 196].forEach((f, i) => tone(f, i * 0.16, 0.28, 'triangle', 0.12));
+  },
   win(): void {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3, 'triangle', 0.14));
   },

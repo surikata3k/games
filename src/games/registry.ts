@@ -26,6 +26,14 @@ export const games: GameDefinition[] = [
     color: '#00b894',
     load: () => import('./flags/flags'),
   },
+  {
+    id: 'hangman',
+    title: 'Hangman',
+    description: 'Guess the hidden word letter by letter before the drawing is complete. Ten categories of everyday English vocabulary, three difficulty levels and a two-player mode.',
+    icon: '🪢',
+    color: '#e17055',
+    load: () => import('./hangman/hangman'),
+  },
 ];
 
 export const comingSoon = [
