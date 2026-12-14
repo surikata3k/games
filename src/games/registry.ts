@@ -18,6 +18,14 @@ export const games: GameDefinition[] = [
     color: '#6c5ce7',
     load: () => import('./memory/memory'),
   },
+  {
+    id: 'flags',
+    title: 'Flags of the World',
+    description: 'Learn the flag, capital and population of every country, with names in English and Catalan. Browse by continent or test yourself with three kinds of quiz.',
+    icon: '🌍',
+    color: '#00b894',
+    load: () => import('./flags/flags'),
+  },
 ];
 
 export const comingSoon = [

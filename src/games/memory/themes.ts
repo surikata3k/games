@@ -1,10 +1,13 @@
-import { flagItems } from './flags';
+import { countries, CONTINENTS } from '../flags/data';
+import { flagUrl } from '../../core/flagUrl';
 
 export interface CardItem {
   /** Inner HTML for the card face. */
   html: string;
   /** Accessible name. */
   label: string;
+  /** Optional sub-group, used to filter a theme (e.g. continent). */
+  group?: string;
 }
 
 export interface MemoryTheme {
@@ -12,6 +15,8 @@ export interface MemoryTheme {
   name: string;
   icon: string;
   items: CardItem[];
+  /** If set, the player can limit the theme to one of these groups. */
+  groups?: string[];
 }
 
 function emoji(list: string): CardItem[] {
@@ -73,6 +78,13 @@ export const themes: MemoryTheme[] = [
     id: 'flags',
     name: 'World Flags',
     icon: '🏳️',
-    items: flagItems,
+    groups: CONTINENTS,
+    items: countries.map((c) => ({
+      label: c.name === c.nameCa ? c.name : `${c.name} / ${c.nameCa}`,
+      group: c.continent,
+      html:
+        `<img class="flag" src="${flagUrl(c.code)}" alt="" /><span class="flag-name">${c.name}</span>` +
+        (c.nameCa !== c.name ? `<span class="flag-name-ca" lang="ca">${c.nameCa}</span>` : ''),
+    })),
   },
 ];

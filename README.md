@@ -6,7 +6,10 @@ Everything runs on the client: there is no backend. Settings and best scores are
 
 ## Games
 
-- **Memory**: find the matching pairs. Choose a theme (Animals, Food & Fruits, Space, Sports, World Flags), the number of pairs, and play solo (moves, timer, best scores) or with 2 players on the same device.
+- **Memory**: find the matching pairs. Choose a theme (Animals, Food & Fruits, Space, Sports, World Flags), the number of pairs, and play solo (moves, timer, best scores) or with 2 players on the same device. The World Flags theme includes every country and can be limited to one continent.
+- **Flags of the World**: learn the flag, capital and population (country and capital) of all 193 UN member states, with names in English and Catalan. Learn mode lets you browse and search by continent; three quizzes (Flag → Country, Country → Flag, Capitals) track your score, streak, best results and mastered flags.
+
+Flag images come from [flag-icons](https://github.com/lipis/flag-icons) (MIT licence).
 
 ## Development
 

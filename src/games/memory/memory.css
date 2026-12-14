@@ -289,7 +289,10 @@
 
 .flag {
   width: 88%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
   border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
 .flag-name {
@@ -354,4 +357,33 @@
   .mem-names {
     grid-template-columns: 1fr;
   }
+}
+
+.mem-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.mem-group {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.mem-group.selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-2));
+}
+
+.flag-name-ca {
+  font-size: clamp(7px, 9cqw, 12px);
+  font-style: italic;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.1;
 }

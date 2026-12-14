@@ -10,6 +10,8 @@ interface Config {
   pairs: number;
   mode: Mode;
   players: [string, string];
+  /** Sub-group of a theme that has groups (e.g. a continent for World Flags). */
+  group: string;
 }
 
 interface Best {
@@ -46,8 +48,14 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-const bestKey = (c: Config): string => `memory-best:${c.themeId}:${c.pairs}`;
+const ALL = 'All';
 const getTheme = (id: string): MemoryTheme => themes.find((t) => t.id === id) ?? themes[0];
+const itemsOf = (theme: MemoryTheme, group: string): CardItem[] =>
+  theme.groups && group !== ALL ? theme.items.filter((i) => i.group === group) : theme.items;
+const bestKey = (c: Config): string => {
+  const g = getTheme(c.themeId).groups && c.group !== ALL ? `:${c.group}` : '';
+  return `memory-best:${c.themeId}${g}:${c.pairs}`;
+};
 
 function loadConfig(): Config {
   const c = load<Config>('memory-config', {
@@ -55,10 +63,12 @@ function loadConfig(): Config {
     pairs: 8,
     mode: 'solo',
     players: ['Player 1', 'Player 2'],
+    group: 'All',
   });
   const theme = getTheme(c.themeId);
   c.themeId = theme.id;
-  c.pairs = Math.min(Math.max(c.pairs, MIN_PAIRS), theme.items.length);
+  if (!c.group || !theme.groups?.includes(c.group)) c.group = ALL;
+  c.pairs = Math.min(Math.max(c.pairs, MIN_PAIRS), itemsOf(theme, c.group).length);
   return c;
 }
 
@@ -93,7 +103,8 @@ export function mount(root: HTMLElement): () => void {
   function renderSetup(): void {
     stopTimers();
     const theme = getTheme(config.themeId);
-    const max = theme.items.length;
+    const max = itemsOf(theme, config.group).length;
+    const groupName = theme.groups && config.group !== ALL ? `${theme.name} (${config.group})` : theme.name;
     config.pairs = Math.min(config.pairs, max);
 
     root.innerHTML = `
@@ -116,6 +127,18 @@ export function mount(root: HTMLElement): () => void {
             )
             .join('')}
         </div>
+        ${
+          theme.groups
+            ? `<div class="mem-groups" role="radiogroup" aria-label="Region">
+                ${[ALL, ...theme.groups]
+                  .map(
+                    (g) => `<button type="button" role="radio" class="mem-group ${g === config.group ? 'selected' : ''}"
+                      aria-checked="${g === config.group}" data-group="${g}">${g === ALL ? 'Whole world' : g}</button>`,
+                  )
+                  .join('')}
+               </div>`
+            : ''
+        }
 
         <h2>Number of pairs: <output id="pairs-out">${config.pairs}</output></h2>
         <div class="mem-slider">
@@ -146,8 +169,8 @@ export function mount(root: HTMLElement): () => void {
     const showBest = (): void => {
       const best = load<Best | null>(bestKey(config), null);
       bestEl.textContent = best
-        ? `🏆 Best for ${theme.name}, ${config.pairs} pairs: ${best.moves} moves · ${formatTime(best.time)}`
-        : `No record yet for ${theme.name} with ${config.pairs} pairs.`;
+        ? `🏆 Best for ${groupName}, ${config.pairs} pairs: ${best.moves} moves · ${formatTime(best.time)}`
+        : `No record yet for ${groupName} with ${config.pairs} pairs.`;
     };
     showBest();
 
@@ -160,6 +183,14 @@ export function mount(root: HTMLElement): () => void {
     root.querySelectorAll<HTMLButtonElement>('.mem-theme').forEach((btn) =>
       btn.addEventListener('click', () => {
         config.themeId = btn.dataset.theme!;
+        config.group = ALL;
+        renderSetup();
+      }),
+    );
+
+    root.querySelectorAll<HTMLButtonElement>('.mem-group').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        config.group = btn.dataset.group!;
         renderSetup();
       }),
     );
@@ -186,7 +217,7 @@ export function mount(root: HTMLElement): () => void {
   function startGame(): void {
     stopTimers();
     const theme = getTheme(config.themeId);
-    const picks = shuffle(theme.items).slice(0, config.pairs);
+    const picks = shuffle(itemsOf(theme, config.group)).slice(0, config.pairs);
     const cards: Card[] = shuffle(
       picks.flatMap((item, pairId) => [
         { pairId, item, matched: false, owner: null },
