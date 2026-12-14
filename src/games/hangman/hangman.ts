@@ -5,8 +5,10 @@ import { sfx } from '../../core/sound';
 
 type Mode = 'solo' | 'friend';
 type Difficulty = 'any' | 'easy' | 'medium' | 'hard';
+type Lang = 'en' | 'ca';
 
 interface Config {
+  lang: Lang;
   mode: Mode;
   category: string; // 'all' or a category id
   difficulty: Difficulty;
@@ -20,8 +22,10 @@ interface Stats {
 }
 
 interface Round {
-  word: string; // uppercase A–Z
-  ca: string | null;
+  word: string; // as written, e.g. "àguila" or "posta de sol"
+  lang: Lang;
+  translation: string | null; // the word in the other language
+  letters: Set<string>; // base letters still to find, e.g. À → A
   label: string; // category title or the friend's hint
   icon: string;
   guessed: Set<string>;
@@ -32,7 +36,29 @@ interface Round {
 }
 
 const MAX_WRONG = 6;
-const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const ROWS: Record<Lang, string[]> = {
+  en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'],
+  ca: ['QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM'],
+};
+
+const LANGS: { id: Lang; title: string; text: string }[] = [
+  { id: 'en', title: '🇬🇧 English', text: 'Catalan translation at the end' },
+  { id: 'ca', title: 'Català', text: 'English translation at the end' },
+];
+
+/**
+ * The key a character is guessed with: accents are ignored (À, È, É → A, E) but Ç has its own key.
+ * Returns null for characters that are not guessed, like spaces or the "·" of "l·l".
+ */
+function baseLetter(ch: string): string | null {
+  const up = ch.toLocaleUpperCase('ca');
+  if (up === 'Ç') return 'Ç';
+  const base = up.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /^[A-Z]$/.test(base) ? base : null;
+}
+
+const letterCount = (word: string): number => [...word].filter((c) => baseLetter(c)).length;
+const wordOf = (w: Word, lang: Lang): string => (lang === 'en' ? w[0] : w[1]);
 
 const DIFFICULTIES: { id: Difficulty; title: string; text: string; test: (n: number) => boolean }[] = [
   { id: 'any', title: 'Any', text: 'All lengths', test: () => true },
@@ -52,7 +78,7 @@ interface Entry {
 function pool(config: Config, difficulty = config.difficulty): Entry[] {
   const test = DIFFICULTIES.find((d) => d.id === difficulty)!.test;
   return CATEGORIES.filter((c) => config.category === 'all' || c.id === config.category).flatMap((category) =>
-    category.words.filter(([en]) => test(en.length)).map((word) => ({ word, category })),
+    category.words.filter((w) => test(letterCount(wordOf(w, config.lang)))).map((word) => ({ word, category })),
   );
 }
 
@@ -91,7 +117,7 @@ function drawing(round: Round, animateLast: boolean): string {
 }
 
 export function mount(root: HTMLElement): () => void {
-  const config = load<Config>('hangman-config', { mode: 'solo', category: 'all', difficulty: 'any' });
+  const config: Config = { lang: 'en', mode: 'solo', category: 'all', difficulty: 'any', ...load<Partial<Config>>('hangman-config', {}) };
   const used = new Set<string>(); // words already played in this visit
   let round: Round | null = null;
   let hintJustUsed = false;
@@ -116,7 +142,15 @@ export function mount(root: HTMLElement): () => void {
       <a href="#/" class="back-link">← All games</a>
       <section class="hm-setup">
         <h1>🪢 Hangman</h1>
-        <p class="hm-sub">Guess the word one letter at a time before the drawing is finished. Everyday English vocabulary, with the Catalan translation at the end of each word.</p>
+        <p class="hm-sub">Guess the word one letter at a time before the drawing is finished. Everyday vocabulary in English or Catalan, with the translation at the end of each word.</p>
+
+        <h2>Language of the words</h2>
+        <div class="hm-chips">
+          ${LANGS.map(
+            (l) => `<button type="button" class="hm-chip ${l.id === config.lang ? 'selected' : ''}" data-lang="${l.id}" aria-pressed="${l.id === config.lang}">
+              <strong>${l.title}</strong> <small>${l.text}</small></button>`,
+          ).join('')}
+        </div>
 
         <h2>Mode</h2>
         <div class="hm-modes">
@@ -159,9 +193,13 @@ export function mount(root: HTMLElement): () => void {
             : `
         <h2>Secret word</h2>
         <form class="hm-friend" autocomplete="off">
-          <p class="hm-hint-text">Player 1: type a word while Player 2 looks away. Letters A–Z only, 3 to 16 letters.</p>
+          <p class="hm-hint-text">Player 1: type a word while Player 2 looks away. ${
+            config.lang === 'ca'
+              ? 'Catalan letters (accents, ç and l·l are fine) and spaces, 3 to 16 letters.'
+              : 'Letters A–Z only, 3 to 16 letters.'
+          }</p>
           <div class="hm-secret">
-            <input id="hm-secret" type="password" maxlength="16" placeholder="Secret word" aria-label="Secret word" spellcheck="false" autocapitalize="off" />
+            <input id="hm-secret" type="password" maxlength="24" placeholder="Secret word" aria-label="Secret word" spellcheck="false" autocapitalize="off" />
             <button type="button" class="btn" id="hm-peek" aria-label="Show or hide the word">👁️</button>
           </div>
           <input id="hm-clue" type="text" maxlength="40" placeholder="Clue for Player 2 (optional), e.g. an animal" aria-label="Clue" />
@@ -174,6 +212,13 @@ export function mount(root: HTMLElement): () => void {
         </div>
       </section>`;
 
+    root.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
+      b.addEventListener('click', () => {
+        config.lang = b.dataset.lang as Lang;
+        save('hangman-config', config);
+        renderSetup();
+      }),
+    );
     root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
       b.addEventListener('click', () => {
         config.mode = b.dataset.mode as Mode;
@@ -209,13 +254,21 @@ export function mount(root: HTMLElement): () => void {
       secret.focus();
     });
     const go = (): void => {
-      const word = secret.value.trim().toUpperCase();
-      if (!/^[A-Z]{3,16}$/.test(word)) {
-        error.textContent = 'Use 3 to 16 letters from A to Z, with no spaces or accents.';
+      const word = secret.value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ca');
+      const valid =
+        config.lang === 'en'
+          ? /^[a-z]+$/.test(word)
+          : /^[a-zàèéíïòóúüç]+(?:['·’ -][a-zàèéíïòóúüç]+)*$/.test(word.replace(/l\.l/g, 'l·l'));
+      const n = letterCount(word);
+      if (!valid || n < 3 || n > 16) {
+        error.textContent =
+          config.lang === 'en'
+            ? 'Use 3 to 16 letters from A to Z, with no spaces or accents.'
+            : 'Use 3 to 16 Catalan letters. Accents, ç, l·l and spaces between words are allowed.';
         secret.focus();
         return;
       }
-      startRound({ word, ca: null, label: clue.value.trim() || 'Secret word', icon: '🤫' });
+      startRound(word.replace(/l\.l/g, 'l·l'), null, clue.value.trim() || 'Secret word', '🤫');
     };
     start.addEventListener('click', go);
     [secret, clue].forEach((input) =>
@@ -236,18 +289,24 @@ export function mount(root: HTMLElement): () => void {
       config.difficulty = 'any';
       entries = pool(config);
     }
-    let fresh = entries.filter((e) => !used.has(e.word[0]));
+    const key = (e: Entry): string => `${config.lang}:${wordOf(e.word, config.lang)}`;
+    let fresh = entries.filter((e) => !used.has(key(e)));
     if (fresh.length === 0) {
-      entries.forEach((e) => used.delete(e.word[0]));
+      entries.forEach((e) => used.delete(key(e)));
       fresh = entries;
     }
     const pick = fresh[Math.floor(Math.random() * fresh.length)];
-    used.add(pick.word[0]);
-    startRound({ word: pick.word[0].toUpperCase(), ca: pick.word[1], label: pick.category.title, icon: pick.category.icon });
+    used.add(key(pick));
+    const other: Lang = config.lang === 'en' ? 'ca' : 'en';
+    startRound(wordOf(pick.word, config.lang), wordOf(pick.word, other), pick.category.title, pick.category.icon);
   }
 
-  function startRound(r: Pick<Round, 'word' | 'ca' | 'label' | 'icon'>): void {
-    round = { ...r, guessed: new Set(), wrong: 0, hintUsed: false, gaveUp: false, over: null };
+  function startRound(word: string, translation: string | null, label: string, icon: string): void {
+    const letters = new Set([...word].map(baseLetter).filter((l): l is string => l !== null));
+    round = {
+      word, lang: config.lang, translation, letters, label, icon,
+      guessed: new Set(), wrong: 0, hintUsed: false, gaveUp: false, over: null,
+    };
     renderGame();
     setKeys((e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -259,7 +318,9 @@ export function mount(root: HTMLElement): () => void {
         }
         return;
       }
-      if (/^[a-zA-Z]$/.test(e.key)) guess(e.key.toUpperCase());
+      if ([...e.key].length !== 1) return;
+      const letter = baseLetter(e.key);
+      if (letter && ROWS[round.lang].some((row) => row.includes(letter))) guess(letter);
     });
   }
 
@@ -268,7 +329,7 @@ export function mount(root: HTMLElement): () => void {
   function guess(letter: string): void {
     if (!round || round.over || round.guessed.has(letter)) return;
     round.guessed.add(letter);
-    if (round.word.includes(letter)) {
+    if (round.letters.has(letter)) {
       sfx.flip();
     } else {
       round.wrong++;
@@ -280,7 +341,7 @@ export function mount(root: HTMLElement): () => void {
 
   function useHint(): void {
     if (!round || round.over || round.hintUsed || round.wrong >= MAX_WRONG - 1) return;
-    const hidden = [...new Set(round.word)].filter((l) => !round!.guessed.has(l));
+    const hidden = [...round.letters].filter((l) => !round!.guessed.has(l));
     if (hidden.length <= 1) return;
     const letter = hidden[Math.floor(Math.random() * hidden.length)];
     round.hintUsed = true;
@@ -295,7 +356,7 @@ export function mount(root: HTMLElement): () => void {
 
   function checkEnd(): void {
     if (!round) return;
-    const solved = [...round.word].every((l) => round!.guessed.has(l));
+    const solved = [...round.letters].every((l) => round!.guessed.has(l));
     if (!solved && round.wrong < MAX_WRONG) return;
     round.over = solved ? 'won' : 'lost';
     if (solved) sfx.win();
@@ -329,23 +390,38 @@ export function mount(root: HTMLElement): () => void {
     const solo = config.mode === 'solo';
     const livesLeft = MAX_WRONG - r.wrong;
     const hintable =
-      !r.over && !r.hintUsed && livesLeft > 1 && [...new Set(r.word)].filter((l) => !r.guessed.has(l)).length > 1;
+      !r.over && !r.hintUsed && livesLeft > 1 && [...r.letters].filter((l) => !r.guessed.has(l)).length > 1;
     const s = stats();
 
-    const slots = [...r.word]
-      .map((l) => {
-        const shown = r.guessed.has(l);
-        const cls = shown ? (l === lastLetter ? 'shown pop' : 'shown') : r.over === 'lost' ? 'missed' : '';
-        return `<span class="hm-slot ${cls}">${shown || r.over ? l : ''}</span>`;
-      })
+    // One group per word so a phrase like "posta de sol" only wraps between words.
+    const slots = r.word
+      .split(' ')
+      .map(
+        (w) =>
+          `<span class="hm-group">${[...w]
+            .map((ch) => {
+              const base = baseLetter(ch);
+              if (!base) return `<span class="hm-slot fixed">${escapeHtml(ch)}</span>`;
+              const shown = r.guessed.has(base);
+              const cls = shown ? (base === lastLetter ? 'shown pop' : 'shown') : r.over === 'lost' ? 'missed' : '';
+              return `<span class="hm-slot ${cls}">${shown || r.over ? escapeHtml(ch.toLocaleUpperCase('ca')) : ''}</span>`;
+            })
+            .join('')}</span>`,
+      )
       .join('');
+    const spoken = [...r.word]
+      .map((ch) => {
+        const base = baseLetter(ch);
+        return ch === ' ' ? 'space' : !base || r.guessed.has(base) ? ch : 'blank';
+      })
+      .join(' ');
 
-    const keyboard = ROWS.map(
+    const keyboard = ROWS[r.lang].map(
       (row) =>
         `<div class="hm-row">${[...row]
           .map((l) => {
             const used = r.guessed.has(l);
-            const state = used ? (r.word.includes(l) ? 'hit' : 'miss') : '';
+            const state = used ? (r.letters.has(l) ? 'hit' : 'miss') : '';
             return `<button type="button" class="hm-key ${state}" data-key="${l}" ${used || r.over ? 'disabled' : ''} aria-label="${l}${state ? (state === 'hit' ? ', in the word' : ', not in the word') : ''}">${l}</button>`;
           })
           .join('')}</div>`,
@@ -355,8 +431,10 @@ export function mount(root: HTMLElement): () => void {
       ? `
         <div class="hm-result ${r.over}" role="status">
           <h2>${r.over === 'won' ? (r.wrong === 0 ? '🌟 Perfect!' : '🎉 You got it!') : r.gaveUp ? '🏳️ You gave up' : '💀 Out of lives'}</h2>
-          <p class="hm-answer">The word was <strong>${r.word.toLowerCase()}</strong>${
-            r.ca ? ` <span class="hm-ca" lang="ca"><span>CA ·</span> ${escapeHtml(r.ca)}</span>` : ''
+          <p class="hm-answer">The word was <strong lang="${r.lang}">${escapeHtml(r.word)}</strong>${
+            r.translation
+              ? ` <span class="hm-ca" lang="${r.lang === 'en' ? 'ca' : 'en'}"><span>${r.lang === 'en' ? 'CA' : 'EN'} ·</span> ${escapeHtml(r.translation)}</span>`
+              : ''
           }</p>
           <div class="hm-actions">
             <button type="button" class="btn primary" id="hm-next">${solo ? 'Next word' : 'New secret word'} ↵</button>
@@ -374,9 +452,9 @@ export function mount(root: HTMLElement): () => void {
           ${solo ? `<span class="hm-streak" title="Current streak">🔥 ${s.streak}</span>` : ''}
         </div>
         <div class="hm-board">
-          ${drawing(r, !!lastLetter && !r.word.includes(lastLetter) || hintJustUsed)}
+          ${drawing(r, (!!lastLetter && !r.letters.has(lastLetter)) || hintJustUsed)}
           <div class="hm-main">
-            <div class="hm-word ${r.word.length > 10 ? 'long' : ''}" aria-label="Word: ${[...r.word].map((l) => (r.guessed.has(l) ? l : 'blank')).join(' ')}">${slots}</div>
+            <div class="hm-word ${r.word.length > 10 ? 'long' : ''}" lang="${r.lang}" aria-label="Word: ${escapeHtml(spoken)}">${slots}</div>
             ${result || `<div class="hm-keyboard">${keyboard}</div>`}
           </div>
         </div>
