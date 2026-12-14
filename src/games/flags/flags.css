@@ -215,6 +215,7 @@
 /* ---------- Fact card ---------- */
 .fl-fact {
   display: flex;
+  flex-wrap: wrap;
   gap: 1.25rem;
   align-items: flex-start;
   text-align: left;
@@ -242,6 +243,121 @@
   margin: 0 0 0.5rem;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.fl-maps {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 120px;
+}
+
+.fl-map {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fl-map svg {
+  display: block;
+  border-radius: 12px;
+}
+
+.fl-map-globe svg {
+  width: 170px;
+  height: 170px;
+}
+
+.fl-map-zoom {
+  flex: 0 1 320px;
+}
+
+.fl-map-zoom svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  border: 1px solid var(--border);
+}
+
+.fl-map figcaption {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.fl-map-loading {
+  align-self: center;
+  color: var(--muted);
+}
+
+.map-ocean {
+  fill: #cfe6f5;
+}
+
+.map-grid {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 0.5;
+}
+
+.map-land {
+  fill: #e6e1d3;
+  stroke: #b9b19c;
+  stroke-width: 0.4;
+}
+
+.map-target {
+  fill: var(--primary);
+  stroke: #fff;
+  stroke-width: 0.6;
+}
+
+.map-ring {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+}
+
+.map-capital {
+  fill: #d63031;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.map-key {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: #d63031;
+  border: 2px solid #fff;
+  vertical-align: -0.05em;
+}
+
+.map-label {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #1f1d2b;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+:root[data-theme='dark'] .map-ocean {
+  fill: #1d3a52;
+}
+
+:root[data-theme='dark'] .map-land {
+  fill: #4a4660;
+  stroke: #2d2a3e;
+}
+
+:root[data-theme='dark'] .map-grid {
+  stroke: rgba(255, 255, 255, 0.12);
 }
 
 .bi {

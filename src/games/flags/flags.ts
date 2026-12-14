@@ -2,6 +2,7 @@ import './flags.css';
 import { countries, CONTINENTS } from './data';
 import type { Continent, Country } from './data/types';
 import { flagUrl } from '../../core/flagUrl';
+import { mountMaps } from './map';
 import { load, save } from '../../core/storage';
 import { sfx } from '../../core/sound';
 
@@ -91,6 +92,7 @@ function factHtml(c: Country): string {
         </dl>
         ${c.capitalNote ? `<p class="fl-note">${escapeHtml(c.capitalNote)}</p>` : ''}
       </div>
+      <div class="fl-maps" data-code="${c.code}" data-capital="${escapeHtml(c.capital)}" data-name="${escapeHtml(c.name)}"></div>
     </div>`;
 }
 
@@ -254,6 +256,7 @@ export function mount(root: HTMLElement): () => void {
             <button type="button" class="btn" data-step="1">Next →</button>
           </div>
         </div>`;
+      mountMaps(modal);
     };
     const step = (dir: number): void => {
       const list = visible();
@@ -367,6 +370,7 @@ export function mount(root: HTMLElement): () => void {
             ${factHtml(q.answer)}
             <button type="button" class="btn primary" id="next">${last ? 'See results ▸' : 'Next question ▸'}</button>
           </div>`;
+        mountMaps(root);
         const next = root.querySelector<HTMLButtonElement>('#next')!;
         next.addEventListener('click', goNext);
         next.focus({ preventScroll: true });

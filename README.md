@@ -9,7 +9,9 @@ Everything runs on the client: there is no backend. Settings and best scores are
 - **Memory**: find the matching pairs. Choose a theme (Animals, Food & Fruits, Space, Sports, World Flags), the number of pairs, and play solo (moves, timer, best scores) or with 2 players on the same device. The World Flags theme includes every country and can be limited to one continent.
 - **Flags of the World**: learn the flag, capital and population (country and capital) of all 193 UN member states, with names in English and Catalan. Learn mode lets you browse and search by continent; three quizzes (Flag → Country, Country → Flag, Capitals) track your score, streak, best results and mastered flags.
 
-Flag images come from [flag-icons](https://github.com/lipis/flag-icons) (MIT licence).
+Flag images come from [flag-icons](https://github.com/lipis/flag-icons) (MIT licence). Maps use [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth, public domain) drawn with d3-geo: each country card shows a globe with its location and a zoomed map with the capital.
+
+`node scripts/check-geo.mjs` checks that every capital in `src/games/flags/data/capitalCoords.ts` lies inside its country and regenerates `mapIds.ts`.
 
 ## Development
 
