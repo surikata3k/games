@@ -34,6 +34,14 @@ export const games: GameDefinition[] = [
     color: '#e17055',
     load: () => import('./hangman/hangman'),
   },
+  {
+    id: 'math',
+    title: 'Math Race',
+    description: 'Practise additions, subtractions, multiplications, divisions and mixed operations. Every right answer moves your vehicle forward in a race against a funny animal. In English and Catalan.',
+    icon: '🏁',
+    color: '#0984e3',
+    load: () => import('./math/math'),
+  },
 ];
 
 export const comingSoon = [
