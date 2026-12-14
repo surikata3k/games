@@ -4,7 +4,8 @@ import { ANIMALS, CHEERS, VEHICLES, tr, type Animal, type Key, type Lang, type S
 import { load, save } from '../../core/storage';
 import { sfx } from '../../core/sound';
 
-type Speed = 'slow' | 'normal' | 'fast';
+/** 'off' = no rival: only the vehicle moves, so the race can't be lost. */
+type Speed = 'off' | 'slow' | 'normal' | 'fast';
 
 interface Settings {
   ops: Op[];
@@ -38,7 +39,7 @@ const OPS: { id: Op; icon: string }[] = [
 ];
 
 /** Seconds the animal needs per step of the track, before level and operation adjustments. */
-const SECONDS_PER_STEP: Record<Speed, number> = { slow: 14, normal: 9, fast: 6 };
+const SECONDS_PER_STEP: Record<Exclude<Speed, 'off'>, number> = { slow: 14, normal: 9, fast: 6 };
 const LEVEL_FACTOR: Record<Level, number> = { 1: 1, 2: 1.25, 3: 1.6 };
 const OP_FACTOR: Record<Op, number> = { add: 1, sub: 1, mul: 1, div: 1.1, mix: 1.6 };
 
@@ -168,9 +169,10 @@ export function mount(root: HTMLElement): () => void {
           </div>
           <div>
             <h2>${t('speed')}</h2>
+            ${st.speed === 'off' ? `<p class="mr-note">${t('offHelp')}</p>` : ''}
             <div class="mr-chips">
-              ${(['slow', 'normal', 'fast'] as Speed[])
-                .map((s, i) => `<button type="button" class="mr-chip ${st.speed === s ? 'selected' : ''}" data-speed="${s}" aria-pressed="${st.speed === s}">${['🐢', '🐇', '🐆'][i]} ${t(s)}</button>`)
+              ${(['off', 'slow', 'normal', 'fast'] as Speed[])
+                .map((s, i) => `<button type="button" class="mr-chip ${st.speed === s ? 'selected' : ''}" data-speed="${s}" aria-pressed="${st.speed === s}">${['🚫', '🐢', '🐇', '🐆'][i]} ${t(s)}</button>`)
                 .join('')}
             </div>
           </div>
@@ -327,9 +329,11 @@ export function mount(root: HTMLElement): () => void {
   function startRace(player: Player): void {
     const st = player.settings;
     const vehicle = vehicleOf(player);
-    const animal: Animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+    const animal: Animal | null = st.speed === 'off' ? null : ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
     const opFactor = st.ops.reduce((sum, o) => sum + OP_FACTOR[o], 0) / st.ops.length;
-    const totalMs = st.length * SECONDS_PER_STEP[st.speed] * LEVEL_FACTOR[st.level] * opFactor * 1000 / animal.pace;
+    const totalMs = animal && st.speed !== 'off'
+      ? (st.length * SECONDS_PER_STEP[st.speed] * LEVEL_FACTOR[st.level] * opFactor * 1000) / animal.pace
+      : Infinity;
 
     let question: Question = makeQuestion(st.ops, st.level, st.carry);
     let input = '';
@@ -338,19 +342,21 @@ export function mount(root: HTMLElement): () => void {
     const mistakes: Mistake[] = [];
     let running = false;
     let locked = true;
-    let elapsed = 0; // ms the animal has been running
+    let elapsed = 0; // ms of racing (pauses excluded)
     let lastTick = 0;
     let finished = false;
 
     root.innerHTML = `
       <section class="mr-race">
         <div class="mr-race-top">
-          <span class="mr-vs">${spriteHtml(vehicle)} <strong>${escapeHtml(player.name)}</strong> <span class="mr-vs-x">vs</span> ${spriteHtml(animal)} <strong>${nameOf(animal)}</strong></span>
+          <span class="mr-vs">${spriteHtml(vehicle)} <strong>${escapeHtml(player.name)}</strong>${
+            animal ? ` <span class="mr-vs-x">vs</span> ${spriteHtml(animal)} <strong>${nameOf(animal)}</strong>` : ''
+          }</span>
           <button type="button" class="btn" id="mr-pause">⏸ ${t('pause')}</button>
         </div>
         <div class="mr-track" aria-hidden="true">
           <div class="mr-lane"><div class="mr-runner" id="mr-me">${spriteHtml(vehicle, 'big')}</div><div class="mr-finish"></div></div>
-          <div class="mr-lane"><div class="mr-runner" id="mr-animal">${spriteHtml(animal, 'big')}</div><div class="mr-finish"></div></div>
+          ${animal ? `<div class="mr-lane"><div class="mr-runner" id="mr-animal">${spriteHtml(animal, 'big')}</div><div class="mr-finish"></div></div>` : ''}
         </div>
         <p class="mr-progress" id="mr-progress"></p>
         <div class="mr-question" id="mr-question" aria-live="polite"></div>
@@ -365,7 +371,7 @@ export function mount(root: HTMLElement): () => void {
 
     root.querySelector('.mr-race')!.scrollIntoView({ block: 'start' });
     const me = root.querySelector<HTMLElement>('#mr-me')!;
-    const them = root.querySelector<HTMLElement>('#mr-animal')!;
+    const them = root.querySelector<HTMLElement>('#mr-animal');
     const qEl = root.querySelector<HTMLElement>('#mr-question')!;
     const fb = root.querySelector<HTMLElement>('#mr-feedback')!;
     const progress = root.querySelector<HTMLElement>('#mr-progress')!;
@@ -387,8 +393,8 @@ export function mount(root: HTMLElement): () => void {
     const tick = (now: number): void => {
       if (running) {
         elapsed += Math.max(0, now - lastTick);
-        place(them, elapsed / totalMs);
-        if (elapsed >= totalMs && !finished) {
+        if (them) place(them, elapsed / totalMs);
+        if (them && elapsed >= totalMs && !finished) {
           end(false);
           return;
         }
@@ -465,7 +471,7 @@ export function mount(root: HTMLElement): () => void {
       stopAll();
       setKeys(null);
       player.races++;
-      if (won) player.wins++;
+      if (won && animal) player.wins++; // trophies are for beating an animal
       savePlayers();
       if (won) sfx.win();
       else sfx.lose();
@@ -492,7 +498,7 @@ export function mount(root: HTMLElement): () => void {
 
     // Countdown, then go.
     place(me, 0);
-    place(them, 0);
+    if (them) place(them, 0);
     drawProgress();
     qEl.className = 'mr-question countdown';
     pauseBtn.disabled = true;
@@ -514,13 +520,13 @@ export function mount(root: HTMLElement): () => void {
   }
 
   /* ---------------- Results ---------------- */
-  function renderResults(player: Player, animal: Animal, won: boolean, correct: number, wrong: number, ms: number, mistakes: Mistake[]): void {
+  function renderResults(player: Player, animal: Animal | null, won: boolean, correct: number, wrong: number, ms: number, mistakes: Mistake[]): void {
     const secs = Math.round(ms / 1000);
     const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     root.innerHTML = `
       <section class="mr-results ${won ? 'won' : 'lost'}">
-        <div class="mr-podium">${won ? spriteHtml(vehicleOf(player), 'huge') : spriteHtml(animal, 'huge')}</div>
-        <h1>${won ? t('youWin') : `${capitalize(nameOf(animal))} ${t('youLose')}`}</h1>
+        <div class="mr-podium">${won || !animal ? spriteHtml(vehicleOf(player), 'huge') : spriteHtml(animal, 'huge')}</div>
+        <h1>${!animal ? t('finished') : won ? t('youWin') : `${capitalize(nameOf(animal))} ${t('youLose')}`}</h1>
         <div class="mr-stats">
           <div><strong>${correct}</strong><span>✅ ${t('rightAnswers')}</span></div>
           <div><strong>${wrong}</strong><span>❌ ${t('wrongAnswers')}</span></div>

@@ -242,6 +242,11 @@
   color: var(--primary);
   font-size: 0.9rem;
 }
+.mr-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: -0.3rem 0 0.6rem;
+}
 .mr-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
