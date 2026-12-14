@@ -1,0 +1,25 @@
+/** Every game the hub knows about. Add a new entry here to list a new game. */
+export interface GameDefinition {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  color: string;
+  /** Lazily loaded so each game's code is only downloaded when played. */
+  load: () => Promise<{ mount: (root: HTMLElement) => (() => void) | void }>;
+}
+
+export const games: GameDefinition[] = [
+  {
+    id: 'memory',
+    title: 'Memory',
+    description: 'Flip the cards and find all the matching pairs. Pick a theme, choose how many pairs, play solo or against a friend.',
+    icon: '🃏',
+    color: '#6c5ce7',
+    load: () => import('./memory/memory'),
+  },
+];
+
+export const comingSoon = [
+  { title: 'More games', icon: '✨', description: 'New games are on the way. Stay tuned!' },
+];
